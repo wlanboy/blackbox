@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Blackbox Exporter · Konfiguration</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23111827'/><circle cx='16' cy='16' r='7' fill='none' stroke='%2338bdf8' stroke-width='3'/></svg>">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand">
+      <span class="brand-mark"></span>
+      <div>
+        <div class="brand-title">Blackbox</div>
+        <div class="brand-sub">Exporter-Konfiguration</div>
+      </div>
+    </div>
+    <nav>
+      <a href="#modules" data-view="modules" class="nav-link">
+        <svg viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h10"/></svg>Module
+      </a>
+      <a href="#jobs" data-view="jobs" class="nav-link">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>Jobs &amp; Targets
+      </a>
+      <a href="#probe" data-view="probe" class="nav-link">
+        <svg viewBox="0 0 24 24"><path d="M5 12h4l2-6 3 12 2-6h3"/></svg>Probe testen
+      </a>
+      <a href="#files" data-view="files" class="nav-link">
+        <svg viewBox="0 0 24 24"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/></svg>Dateien
+      </a>
+    </nav>
+    <div class="sidebar-status" id="service-status"></div>
+  </aside>
+
+  <main>
+    <header class="topbar">
+      <div>
+        <h1 id="view-title"></h1>
+        <p id="view-sub" class="muted"></p>
+      </div>
+      <div class="topbar-actions">
+        <span id="dirty-hint" class="dirty-hint" hidden>Ungespeicherte Änderungen</span>
+        <button id="btn-discard" class="btn ghost" disabled>Verwerfen</button>
+        <button id="btn-save" class="btn primary" disabled>Speichern &amp; Reload</button>
+      </div>
+    </header>
+
+    <section id="view-modules" class="view"></section>
+    <section id="view-jobs" class="view"></section>
+    <section id="view-probe" class="view"></section>
+    <section id="view-files" class="view"></section>
+  </main>
+
+  <div id="toasts"></div>
+  <script src="app.js"></script>
+</body>
+</html>
