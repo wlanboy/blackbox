@@ -962,7 +962,8 @@ function renderProbe() {
 
   const modDirty = state.saved && JSON.stringify(JSON.parse(state.saved).modules[p.module]) !== JSON.stringify(state.modules[p.module]);
 
-  root.replaceChildren(
+  // replaceChildren ist die DOM-Methode, nicht h(): null würde als Text "null" erscheinen.
+  root.replaceChildren(...[
     h("div", { class: "panel" },
       h("div", { class: "panel-body" },
         h("div", { class: "probe-form" },
@@ -974,7 +975,7 @@ function renderProbe() {
       ),
     ),
     p.result ? renderProbeResult(p.result) : null,
-  );
+  ].filter(Boolean));
 
   async function run() {
     if (!p.target.trim() || p.running) return;
