@@ -2,7 +2,7 @@
 name = "blackbox"
 version = "0.1.0"
 description = "Blackbox Konfigurator"
-readme = "README.md"
+readme = "readme.md"
 authors = [
     { name = "wlanboy", email = "wlanboy@github.com" }
 ]
