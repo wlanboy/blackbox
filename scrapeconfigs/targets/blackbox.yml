@@ -1,4 +1,4 @@
----
 - targets:
-  - "https://www.google.com"
-  - "https://www.github.com"
+  - https://www.google.com
+- targets:
+  - https://www.github.com

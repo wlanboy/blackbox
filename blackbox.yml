@@ -6,7 +6,18 @@ modules:
       method: GET
       headers:
         Accept: application/json
-      valid_status_codes: [200]
+      valid_status_codes:
+      - 200
       tls_config:
         insecure_skip_verify: true
-      preferred_ip_protocol: "ip4"
+      preferred_ip_protocol: ip4
+  localhost:
+    prober: dns
+    timeout: 5s
+    dns:
+      query_name: localhost
+      query_type: A
+      valid_rcodes:
+      - NOERROR
+      preferred_ip_protocol: ip4
+      recursion_desired: false
