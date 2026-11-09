@@ -1,2 +1,5 @@
+from .app import run
+
+
 def main() -> None:
-    print("Hello from blackbox!")
+    run()
