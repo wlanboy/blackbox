@@ -8,6 +8,7 @@ services:
       - prometheus-data:/prometheus
     command:
       - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--web.enable-lifecycle'
     ports:
       - 9090:9090
 
@@ -18,7 +19,7 @@ services:
       - ./web.yml:/config/web.yml:ro
     command:
       - '--config.file=/config/blackbox.yml'
-      - '--web.config=/config/web.yml'
+      - '--web.config.file=/config/web.yml'
     ports:
       - 9115:9115
 
