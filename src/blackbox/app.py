@@ -7,7 +7,7 @@ import logging
 import re
 import secrets
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any
 
 import httpx2
 from fastapi import Body, FastAPI, HTTPException, Request
@@ -34,14 +34,21 @@ def create_app(settings: cfg.Settings, ui_password: str) -> FastAPI:
             except ValueError:
                 ok = False
         if not ok:
-            return Response(status_code=401, headers={"WWW-Authenticate": 'Basic realm="blackbox-ui"'})
+            return Response(
+                status_code=401,
+                headers={"WWW-Authenticate": 'Basic realm="blackbox-ui"'},
+            )
         return await call_next(request)
 
     @app.exception_handler(cfg.ConfigError)
     async def config_error(_: Request, exc: cfg.ConfigError):
         return JSONResponse(status_code=400, content={"detail": str(exc)})
 
-    bb_auth = (settings.blackbox_user, settings.blackbox_password or "") if settings.blackbox_user else None
+    bb_auth = (
+        (settings.blackbox_user, settings.blackbox_password or "")
+        if settings.blackbox_user
+        else None
+    )
 
     async def reload(url: str, auth: tuple[str, str] | None) -> dict[str, Any]:
         """POST /-/reload. 'reachable' False heißt: Dienst läuft nicht, Datei bleibt trotzdem geschrieben."""
@@ -49,10 +56,18 @@ def create_app(settings: cfg.Settings, ui_password: str) -> FastAPI:
             async with httpx2.AsyncClient(timeout=10, auth=auth) as client:
                 resp = await client.post(f"{url}/-/reload")
         except httpx2.HTTPError as exc:
-            return {"reachable": False, "ok": False, "message": f"{url} nicht erreichbar: {exc}"}
+            return {
+                "reachable": False,
+                "ok": False,
+                "message": f"{url} nicht erreichbar: {exc}",
+            }
         if resp.status_code == 200:
             return {"reachable": True, "ok": True, "message": "Reload erfolgreich"}
-        return {"reachable": True, "ok": False, "message": f"HTTP {resp.status_code}: {resp.text.strip()}"}
+        return {
+            "reachable": True,
+            "ok": False,
+            "message": f"HTTP {resp.status_code}: {resp.text.strip()}",
+        }
 
     # ------------------------------------------------------------- Konfiguration
 
@@ -61,7 +76,9 @@ def create_app(settings: cfg.Settings, ui_password: str) -> FastAPI:
         return {"modules": cfg.load_modules(settings), **cfg.load_jobs(settings)}
 
     def snapshot_jobs() -> dict[Path, str | None]:
-        snap: dict[Path, str | None] = {settings.scrape_config: cfg.read_file(settings.scrape_config)}
+        snap: dict[Path, str | None] = {
+            settings.scrape_config: cfg.read_file(settings.scrape_config)
+        }
         tdir = settings.scrape_config.parent / cfg.TARGETS_DIR
         if tdir.is_dir():
             for path in tdir.glob("*.yml"):
@@ -81,10 +98,13 @@ def create_app(settings: cfg.Settings, ui_password: str) -> FastAPI:
                 cfg.write_in_place(path, content)
 
     @app.put("/api/config")
-    async def put_config(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    async def put_config(payload: Annotated[dict[str, Any], Body()]) -> dict[str, Any]:
         """Speichert Module und Jobs gemeinsam, lädt neu und rollt bei Ablehnung zurück."""
         modules = payload.get("modules") or {}
-        jobs_payload = {"settings": payload.get("settings") or {}, "jobs": payload.get("jobs") or []}
+        jobs_payload = {
+            "settings": payload.get("settings") or {},
+            "jobs": payload.get("jobs") or [],
+        }
         cfg.validate_modules(modules)
         cfg.validate_jobs(jobs_payload, modules)
 
@@ -101,21 +121,29 @@ def create_app(settings: cfg.Settings, ui_password: str) -> FastAPI:
                     cfg.write_in_place(settings.blackbox_config, prev_modules)
                     await reload(settings.blackbox_url, bb_auth)
                 raise HTTPException(
-                    400, f"Blackbox hat die Module abgelehnt, nichts gespeichert. {bb['message']}"
+                    400,
+                    f"Blackbox hat die Module abgelehnt, nichts gespeichert. {bb['message']}",
                 )
 
         scrape_text, target_files = cfg.render_jobs(jobs_payload)
         snap = snapshot_jobs()
-        changed = snap.get(settings.scrape_config) != scrape_text or any(
-            snap.get(settings.scrape_config.parent / rel) != content for rel, content in target_files.items()
-        ) or len(snap) - 1 != len(target_files)
+        changed = (
+            snap.get(settings.scrape_config) != scrape_text
+            or any(
+                snap.get(settings.scrape_config.parent / rel) != content
+                for rel, content in target_files.items()
+            )
+            or len(snap) - 1 != len(target_files)
+        )
         if changed:
             cfg.write_jobs(settings, scrape_text, target_files)
             prom = await reload(settings.prometheus_url, None)
             result["prometheus"] = prom
             if prom["reachable"] and not prom["ok"]:
                 if "Lifecycle API is not enabled" in prom["message"]:
-                    prom["message"] = "Gespeichert, aber Prometheus läuft ohne --web.enable-lifecycle (Neustart nötig)."
+                    prom["message"] = (
+                        "Gespeichert, aber Prometheus läuft ohne --web.enable-lifecycle (Neustart nötig)."
+                    )
                 else:
                     restore_jobs(snap)
                     await reload(settings.prometheus_url, None)
@@ -123,26 +151,33 @@ def create_app(settings: cfg.Settings, ui_password: str) -> FastAPI:
                         cfg.write_in_place(settings.blackbox_config, prev_modules)
                         await reload(settings.blackbox_url, bb_auth)
                     raise HTTPException(
-                        400, f"Prometheus hat die Jobs abgelehnt, nichts gespeichert. {prom['message']}"
+                        400,
+                        f"Prometheus hat die Jobs abgelehnt, nichts gespeichert. {prom['message']}",
                     )
         return {"saved": True, **result}
 
     # ------------------------------------------------------------- Hilfsrouten
 
     @app.post("/api/yaml/dump")
-    def yaml_dump(payload: Any = Body(...)) -> dict[str, str]:
+    def yaml_dump(payload: Annotated[Any, Body()]) -> dict[str, str]:
         return {"yaml": cfg.dump_yaml(payload)}
 
     @app.post("/api/yaml/parse")
-    def yaml_parse(payload: dict[str, str] = Body(...)) -> dict[str, Any]:
+    def yaml_parse(payload: Annotated[dict[str, str], Body()]) -> dict[str, Any]:
         return {"data": cfg.load_yaml(payload.get("yaml", ""))}
 
     @app.get("/api/files")
     def files() -> dict[str, Any]:
         """Aktueller Dateiinhalt für die Vorschau."""
         return {
-            "blackbox": {"path": str(settings.blackbox_config), "content": cfg.read_file(settings.blackbox_config) or ""},
-            "scrape": {"path": str(settings.scrape_config), "content": cfg.read_file(settings.scrape_config) or ""},
+            "blackbox": {
+                "path": str(settings.blackbox_config),
+                "content": cfg.read_file(settings.blackbox_config) or "",
+            },
+            "scrape": {
+                "path": str(settings.scrape_config),
+                "content": cfg.read_file(settings.scrape_config) or "",
+            },
         }
 
     @app.get("/api/probe")
@@ -152,12 +187,18 @@ def create_app(settings: cfg.Settings, ui_password: str) -> FastAPI:
             async with httpx2.AsyncClient(timeout=70, auth=bb_auth) as client:
                 resp = await client.get(f"{settings.blackbox_url}/probe", params=params)
         except httpx2.HTTPError as exc:
-            raise HTTPException(502, f"Blackbox Exporter nicht erreichbar ({settings.blackbox_url}): {exc}") from exc
+            raise HTTPException(
+                502,
+                f"Blackbox Exporter nicht erreichbar ({settings.blackbox_url}): {exc}",
+            ) from exc
         if resp.status_code != 200:
-            raise HTTPException(502, f"Blackbox antwortet mit HTTP {resp.status_code}: {resp.text.strip()}")
+            raise HTTPException(
+                502,
+                f"Blackbox antwortet mit HTTP {resp.status_code}: {resp.text.strip()}",
+            )
         text = resp.text
-        success = re.search(r"^probe_success\s+(\S+)", text, re.M)
-        duration = re.search(r"^probe_duration_seconds\s+(\S+)", text, re.M)
+        success = re.search(r"^probe_success\s+(\S+)", text, re.MULTILINE)
+        duration = re.search(r"^probe_duration_seconds\s+(\S+)", text, re.MULTILINE)
         return {
             "success": success is not None and float(success.group(1)) == 1.0,
             "duration": float(duration.group(1)) if duration else None,
@@ -188,8 +229,14 @@ def create_app(settings: cfg.Settings, ui_password: str) -> FastAPI:
 
     async def _probe_results(client: httpx2.AsyncClient) -> list[dict[str, Any]]:
         results: dict[tuple[str, str], dict[str, Any]] = {}
-        for metric in ("probe_success", "probe_duration_seconds", "probe_ssl_earliest_cert_expiry"):
-            r = await client.get(f"{settings.prometheus_url}/api/v1/query", params={"query": metric})
+        for metric in (
+            "probe_success",
+            "probe_duration_seconds",
+            "probe_ssl_earliest_cert_expiry",
+        ):
+            r = await client.get(
+                f"{settings.prometheus_url}/api/v1/query", params={"query": metric}
+            )
             if r.status_code != 200:
                 continue
             for item in r.json().get("data", {}).get("result", []):
@@ -211,7 +258,14 @@ def run() -> None:
     password = settings.ui_password
     if not password:
         password = secrets.token_urlsafe(12)
-        log.warning("UI_PASSWORD nicht gesetzt. Zugang: %s / %s", settings.ui_user, password)
+        log.warning(
+            "UI_PASSWORD nicht gesetzt. Zugang: %s / %s", settings.ui_user, password
+        )
     log.info("Konfiguration: %s, %s", settings.blackbox_config, settings.scrape_config)
     log.info("Web-UI: http://%s:%s/", settings.ui_host, settings.ui_port)
-    uvicorn.run(create_app(settings, password), host=settings.ui_host, port=settings.ui_port, log_level="warning")
+    uvicorn.run(
+        create_app(settings, password),
+        host=settings.ui_host,
+        port=settings.ui_port,
+        log_level="warning",
+    )

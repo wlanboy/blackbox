@@ -35,12 +35,18 @@ class Settings:
         config_dir = Path(os.environ.get("CONFIG_DIR", Path.cwd())).resolve()
         return cls(
             config_dir=config_dir,
-            blackbox_config=config_dir / os.environ.get("BLACKBOX_CONFIG", "blackbox.yml"),
-            scrape_config=config_dir / os.environ.get("SCRAPE_CONFIG", "scrapeconfigs/blackbox.yml"),
-            blackbox_url=os.environ.get("BLACKBOX_URL", "http://localhost:9115").rstrip("/"),
+            blackbox_config=config_dir
+            / os.environ.get("BLACKBOX_CONFIG", "blackbox.yml"),
+            scrape_config=config_dir
+            / os.environ.get("SCRAPE_CONFIG", "scrapeconfigs/blackbox.yml"),
+            blackbox_url=os.environ.get("BLACKBOX_URL", "http://localhost:9115").rstrip(
+                "/"
+            ),
             blackbox_user=os.environ.get("BLACKBOX_USER") or None,
             blackbox_password=os.environ.get("BLACKBOX_PASSWORD") or None,
-            prometheus_url=os.environ.get("PROMETHEUS_URL", "http://localhost:9090").rstrip("/"),
+            prometheus_url=os.environ.get(
+                "PROMETHEUS_URL", "http://localhost:9090"
+            ).rstrip("/"),
             ui_host=os.environ.get("UI_HOST", "127.0.0.1"),
             ui_port=int(os.environ.get("UI_PORT", "9116")),
             ui_user=os.environ.get("UI_USER", "admin"),
@@ -68,7 +74,14 @@ _Dumper.add_representer(str, _str_representer)
 
 
 def dump_yaml(data: Any) -> str:
-    return yaml.dump(data, Dumper=_Dumper, sort_keys=False, default_flow_style=False, allow_unicode=True, width=1000)
+    return yaml.dump(
+        data,
+        Dumper=_Dumper,
+        sort_keys=False,
+        default_flow_style=False,
+        allow_unicode=True,
+        width=1000,
+    )
 
 
 def load_yaml(text: str) -> Any:
@@ -114,10 +127,14 @@ def validate_modules(modules: dict[str, Any]) -> None:
             raise ConfigError(f"Modul '{name}' ist kein Mapping")
         prober = mod.get("prober")
         if prober not in PROBERS:
-            raise ConfigError(f"Modul '{name}': prober muss einer von {sorted(PROBERS)} sein")
+            raise ConfigError(
+                f"Modul '{name}': prober muss einer von {sorted(PROBERS)} sein"
+            )
         timeout = mod.get("timeout")
         if timeout is not None and not DURATION_RE.match(str(timeout)):
-            raise ConfigError(f"Modul '{name}': timeout '{timeout}' ist keine gültige Dauer (z. B. 5s)")
+            raise ConfigError(
+                f"Modul '{name}': timeout '{timeout}' ist keine gültige Dauer (z. B. 5s)"
+            )
 
 
 def render_modules(modules: dict[str, Any]) -> str:
@@ -130,7 +147,11 @@ def render_modules(modules: dict[str, Any]) -> str:
 def _probe_jobs(data: Any) -> list[dict[str, Any]]:
     if not isinstance(data, dict):
         return []
-    return [j for j in data.get("scrape_configs") or [] if isinstance(j, dict) and j.get("metrics_path") == "/probe"]
+    return [
+        j
+        for j in data.get("scrape_configs") or []
+        if isinstance(j, dict) and j.get("metrics_path") == "/probe"
+    ]
 
 
 def _read_file_sd(base: Path, job: dict[str, Any]) -> list[dict[str, Any]]:
@@ -160,10 +181,19 @@ def load_jobs(settings: Settings) -> dict[str, Any]:
             target = rc.get("target_label")
             if target == "__address__" and "replacement" in rc:
                 blackbox_address = str(rc["replacement"])
-            elif target and not target.startswith("__") and target != "instance" and "replacement" in rc:
+            elif (
+                target
+                and not target.startswith("__")
+                and target != "instance"
+                and "replacement" in rc
+            ):
                 const_labels[target] = str(rc["replacement"])
         if isinstance(raw.get("basic_auth"), dict):
-            basic_auth = {k: str(v) for k, v in raw["basic_auth"].items() if k in ("username", "password")}
+            basic_auth = {
+                k: str(v)
+                for k, v in raw["basic_auth"].items()
+                if k in ("username", "password")
+            }
 
         targets = []
         for group in _read_file_sd(base, raw):
@@ -198,11 +228,15 @@ def validate_jobs(payload: dict[str, Any], modules: dict[str, Any]) -> None:
             raise ConfigError(f"Jobname '{name}' doppelt")
         seen.add(name)
         if job.get("module") not in modules:
-            raise ConfigError(f"Job '{name}': Modul '{job.get('module')}' existiert nicht in blackbox.yml")
+            raise ConfigError(
+                f"Job '{name}': Modul '{job.get('module')}' existiert nicht in blackbox.yml"
+            )
         for key in ("scrape_interval", "scrape_timeout"):
             val = job.get(key)
             if val and not DURATION_RE.match(str(val)):
-                raise ConfigError(f"Job '{name}': {key} '{val}' ist keine gültige Dauer")
+                raise ConfigError(
+                    f"Job '{name}': {key} '{val}' ist keine gültige Dauer"
+                )
         for t in job.get("targets", []):
             if not str(t.get("target", "")).strip():
                 raise ConfigError(f"Job '{name}': leeres Target")
@@ -227,7 +261,10 @@ def render_jobs(payload: dict[str, Any]) -> tuple[str, dict[str, str]]:
         cfg["metrics_path"] = "/probe"
         cfg["params"] = {"module": [job["module"]]}
         if settings.get("username"):
-            cfg["basic_auth"] = {"username": settings["username"], "password": settings.get("password", "")}
+            cfg["basic_auth"] = {
+                "username": settings["username"],
+                "password": settings.get("password", ""),
+            }
         cfg["file_sd_configs"] = [{"files": [rel]}]
         relabel = [
             {"source_labels": ["__address__"], "target_label": "__param_target"},
@@ -235,7 +272,9 @@ def render_jobs(payload: dict[str, Any]) -> tuple[str, dict[str, str]]:
         ]
         for key, value in (job.get("labels") or {}).items():
             relabel.append({"target_label": key, "replacement": value})
-        relabel.append({"target_label": "__address__", "replacement": settings["blackbox_address"]})
+        relabel.append(
+            {"target_label": "__address__", "replacement": settings["blackbox_address"]}
+        )
         cfg["relabel_configs"] = relabel
         configs.append(cfg)
 
@@ -251,7 +290,9 @@ def render_jobs(payload: dict[str, Any]) -> tuple[str, dict[str, str]]:
     return header + dump_yaml({"scrape_configs": configs}), target_files
 
 
-def write_jobs(settings: Settings, scrape_text: str, target_files: dict[str, str]) -> None:
+def write_jobs(
+    settings: Settings, scrape_text: str, target_files: dict[str, str]
+) -> None:
     base = settings.scrape_config.parent
     write_in_place(settings.scrape_config, scrape_text)
     for rel, content in target_files.items():
