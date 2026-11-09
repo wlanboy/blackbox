@@ -1,0 +1,26 @@
+[project]
+name = "blackbox"
+version = "0.1.0"
+description = "Blackbox Konfigurator"
+readme = "README.md"
+authors = [
+    { name = "wlanboy", email = "wlanboy@github.com" }
+]
+requires-python = ">=3.15"
+dependencies = [
+    "fastapi>=0.162.2",
+]
+
+[project.scripts]
+blackbox = "blackbox:main"
+
+[build-system]
+requires = ["uv_build>=0.13.1,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pyright>=1.1.414",
+    "pytest>=9.2.0",
+    "ruff>=0.17.4",
+]
