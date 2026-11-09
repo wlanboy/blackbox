@@ -47,13 +47,13 @@ Das Dashboard-JSON (`Blackbox Exporter Dashboard.json`) kann in Grafana importie
 **Prometheus:**
 ```bash
 cd prometheus-${PROMETHEUS_VERSION}.linux-amd64
-./prometheus --config.file=prometheus.yml &
+./prometheus --config.file=prometheus.yml --web.enable-lifecycle &
 ```
 
 **Blackbox Exporter:**
 ```bash
 cd blackbox_exporter-${BLACKBOX_VERSION}.linux-amd64
-./blackbox_exporter --config.file=blackbox.yml --web.config=web.yml &
+./blackbox_exporter --config.file=blackbox.yml --web.config.file=web.yml &
 ```
 
 **Grafana:**
@@ -63,8 +63,8 @@ cd grafana-${GRAFANA_VERSION}
 ```
 
 ## Service urls
-- Grafana: http://localhost:9090/
-- Prometheus: http://localhost:3000/
+- Grafana: http://localhost:3000/
+- Prometheus: http://localhost:9090/
 
 ---
 
@@ -78,6 +78,58 @@ docker compose up
 ```
 
 Das Dashboard-JSON kann wie gewohnt in Grafana importiert werden.
+
+---
+
+## Web-UI zur Konfiguration
+
+Eine kleine FastAPI-App mit Weboberfläche bearbeitet die Module in `blackbox.yml` sowie die
+Prometheus-Jobs und Targets in `scrapeconfigs/`. Nach dem Speichern lädt sie Blackbox Exporter
+und Prometheus per `POST /-/reload` neu.
+
+```bash
+UI_PASSWORD=geheim BLACKBOX_USER=test BLACKBOX_PASSWORD=<klartext> uv run main.py
+```
+
+Danach http://127.0.0.1:9116/ öffnen (Benutzer `admin`). Ohne `UI_PASSWORD` erzeugt die App beim
+Start ein Zufallspasswort und schreibt es ins Log.
+
+**Funktionen**
+
+- Module für alle Prober (`http`, `tcp`, `icmp`, `dns`, `grpc`) per Formular, alternativ als YAML
+- Vorlagen: HTTP 2xx, POST mit JSON, Body-Regex, HTTPS strikt, Basic Auth, Redirect, TCP, TCP+TLS,
+  SSH-Banner, SMTP/IMAP STARTTLS, ICMP, DNS A/MX/TCP, gRPC Health mit und ohne TLS
+- Jobs mit Modul, Intervall, Timeout, Labels und Targets. Pro Job schreibt die App
+  `scrapeconfigs/targets/<job>.yml`.
+- Probe-Test mit der Debug-Ausgabe des Exporters (`/probe?debug=true`)
+- Status je Target aus Prometheus: `probe_success`, Dauer, Restlaufzeit des Zertifikats
+- Rollback: Lehnt Blackbox oder Prometheus die neue Konfiguration beim Reload ab, stellt die App
+  die alten Dateien wieder her.
+
+**Umgebungsvariablen**
+
+| Variable | Default | Zweck |
+|---|---|---|
+| `UI_HOST` / `UI_PORT` | `127.0.0.1` / `9116` | Adresse der Web-UI |
+| `UI_USER` / `UI_PASSWORD` | `admin` / zufällig | Basic Auth der Web-UI |
+| `CONFIG_DIR` | aktuelles Verzeichnis | Basisverzeichnis der Konfiguration |
+| `BLACKBOX_CONFIG` | `blackbox.yml` | Modul-Datei (relativ zu `CONFIG_DIR`) |
+| `SCRAPE_CONFIG` | `scrapeconfigs/blackbox.yml` | Scrape-Config der Probe-Jobs |
+| `BLACKBOX_URL` | `http://localhost:9115` | Exporter für Reload, Probe-Test und Status |
+| `BLACKBOX_USER` / `BLACKBOX_PASSWORD` | – | Klartext-Zugang, falls `web.yml` aktiv ist |
+| `PROMETHEUS_URL` | `http://localhost:9090` | Prometheus für Reload und Status |
+
+**Hinweise**
+
+- Prometheus braucht `--web.enable-lifecycle`, sonst ist `/-/reload` gesperrt. Die App speichert dann
+  trotzdem und weist auf den nötigen Neustart hin.
+- Die App erzeugt `scrapeconfigs/blackbox.yml` komplett neu. Kommentare und Jobs ohne
+  `metrics_path: /probe` gehen dabei verloren. Andere Jobs gehören in eigene Dateien unter `scrapeconfigs/`.
+- Target-Dateien liegen in `scrapeconfigs/targets/`. Direkt in `scrapeconfigs/` würden sie über
+  `scrape_config_files: ./scrapeconfigs/*.yml` als Scrape-Config gelesen, und Prometheus startet nicht.
+- Unter Docker Compose muss die Blackbox-Adresse in der UI `blackbox:9115` lauten statt `localhost:9115`.
+- Die App schreibt Dateien direkt in die bestehende Datei, ohne Umbenennen. So sehen Container mit
+  Bind-Mounts einzelner Dateien die Änderung.
 
 ---
 
