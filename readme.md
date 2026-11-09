@@ -91,6 +91,14 @@ und Prometheus per `POST /-/reload` neu.
 UI_PASSWORD=geheim BLACKBOX_USER=test BLACKBOX_PASSWORD=<klartext> uv run main.py
 ```
 
+Die Variablen können auch in einer `.env` im Arbeitsverzeichnis stehen, die App lädt sie beim Start.
+Bereits gesetzte Umgebungsvariablen haben Vorrang vor der `.env`. Eine Vorlage mit allen Variablen
+liegt in `.env.example`:
+
+```bash
+cp .env.example .env
+```
+
 Danach http://127.0.0.1:9116/ öffnen (Benutzer `admin`). Ohne `UI_PASSWORD` erzeugt die App beim
 Start ein Zufallspasswort und schreibt es ins Log.
 
