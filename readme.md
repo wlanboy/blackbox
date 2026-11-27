@@ -1,5 +1,6 @@
-
 # Lokaler Monitoring Stack
+
+Blackbox Exporter, Prometheus und Grafana für die Überwachung externer Dienste.
 
 ## Versionen (anpassen bei Bedarf)
 
